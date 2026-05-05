@@ -1,0 +1,22 @@
+/* Alternative - Different silver shades for each stat card */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 24px;
+    margin-bottom: 40px;
+}
+
+/* Card 1 - Customers - Light Silver */
+.stat-card:nth-child(1) {
+    background: linear-gradient(135deg, #E8E8E8 0%, #C0C0C0 100%);
+}
+
+/* Card 2 - Affiliations - Medium Silver */
+.stat-card:nth-child(2) {
+    background: linear-gradient(135deg, #D8D8D8 0%, #B0B0B0 100%);
+}
+
+/* Card 3 - Notes - Dark Silver */
+.stat-card:nth-child(3) {
+    background: linear-gradient(135deg, #C8C8C8 0%, #A0A0A0 100%);
+}

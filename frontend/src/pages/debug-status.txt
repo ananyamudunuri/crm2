@@ -1,0 +1,4 @@
+// Add this debug code temporarily to the console
+console.log('CustomerDetail.jsx loaded');
+console.log('Form data status:', formData?.status);
+console.log('Customer status:', customer?.status);

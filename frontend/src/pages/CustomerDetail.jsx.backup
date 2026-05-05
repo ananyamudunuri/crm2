@@ -1,0 +1,370 @@
+// frontend/src/pages/CustomerDetail.jsx
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import ContactManager from '../components/Contacts/ContactManager';
+import './CustomerDetail.css';
+
+function CustomerDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [customer, setCustomer] = useState(null);
+  const [affiliations, setAffiliations] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState('details');
+
+  const API_URL = process.env.REACT_APP_API_URL || '/api/v1';
+
+  useEffect(() => {
+    if (id) {
+      console.log('CustomerDetail: Loading customer with ID:', id);
+      fetchCustomerDetails();
+    } else {
+      console.error('CustomerDetail: No customer ID provided');
+      setError('No customer ID provided');
+      setLoading(false);
+    }
+  }, [id]);
+
+  const fetchCustomerDetails = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      console.log(`Fetching customer from: ${API_URL}/customers/${id}`);
+      
+      // Fetch customer details
+      const customerRes = await fetch(`${API_URL}/customers/${id}`);
+      console.log('Customer response status:', customerRes.status);
+      
+      if (!customerRes.ok) {
+        if (customerRes.status === 404) {
+          throw new Error(`Customer with ID "${id}" not found`);
+        }
+        throw new Error(`Failed to fetch customer: ${customerRes.status}`);
+      }
+      
+      const customerData = await customerRes.json();
+      console.log('Customer data received:', customerData);
+      setCustomer(customerData);
+      
+      // Fetch affiliations
+      console.log('Fetching affiliations...');
+      const affiliationsRes = await fetch(`${API_URL}/affiliations/?skip=0&limit=100`);
+      const allAffiliationsData = await affiliationsRes.json();
+      const allAffiliations = allAffiliationsData.items || (Array.isArray(allAffiliationsData) ? allAffiliationsData : []);
+      
+      // Filter affiliations for this customer
+      const customerAffiliations = allAffiliations.filter(
+        aff => aff.parent_customer_id === id || aff.affiliate_customer_id === id
+      );
+      console.log('Filtered affiliations:', customerAffiliations.length);
+      setAffiliations(customerAffiliations);
+      
+      // Fetch notes
+      console.log('Fetching notes...');
+      const notesRes = await fetch(`${API_URL}/notes/customer/${id}`);
+      const notesData = await notesRes.json();
+      const notesArray = notesData.items || (Array.isArray(notesData) ? notesData : []);
+      console.log('Notes received:', notesArray.length);
+      setNotes(notesArray);
+      
+    } catch (error) {
+      console.error('Error fetching customer details:', error);
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return '—';
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="loading-container">
+        <div className="spinner"></div>
+        <p>Loading customer details...</p>
+      </div>
+    );
+  }
+
+  if (error || !customer) {
+    return (
+      <div className="error-container">
+        <h2>Error Loading Customer</h2>
+        <p>{error || 'Customer not found'}</p>
+        <button className="btn-primary" onClick={() => navigate('/customers')}>
+          Back to Customers
+        </button>
+        <button className="btn-secondary" onClick={fetchCustomerDetails} style={{ marginLeft: '10px' }}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="customer-detail-container">
+      {/* Header Section */}
+      <div className="detail-header">
+        <div className="header-left">
+          <button className="back-btn" onClick={() => navigate('/customers')}>
+            ← Back to Customers
+          </button>
+          <div className="customer-title">
+            <h1>{customer.customer_name}</h1>
+            <span className={`status-badge ${customer.status === 'ACTIVE' ? 'status-active' : customer.status === 'INACTIVE' ? 'status-inactive' : 'status-blocked'}`}>
+              {customer.status || 'ACTIVE'}
+            </span>
+          </div>
+        </div>
+        <div className="header-right">
+          <button 
+            className="btn-edit-customer"
+            onClick={() => navigate(`/customers/${id}/edit`)}
+          >
+            ✏️ Edit Customer
+          </button>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="tab-navigation">
+        <button 
+          className={`tab-btn ${activeTab === 'details' ? 'active' : ''}`}
+          onClick={() => setActiveTab('details')}
+        >
+          📋 Customer Details
+        </button>
+        <button 
+          className={`tab-btn ${activeTab === 'contacts' ? 'active' : ''}`}
+          onClick={() => setActiveTab('contacts')}
+        >
+          👥 Contacts
+        </button>
+        <button 
+          className={`tab-btn ${activeTab === 'affiliations' ? 'active' : ''}`}
+          onClick={() => setActiveTab('affiliations')}
+        >
+          🔗 Affiliations ({affiliations.length})
+        </button>
+        <button 
+          className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+          onClick={() => setActiveTab('notes')}
+        >
+          📝 Notes ({notes.length})
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      <div className="tab-content">
+        {/* Customer Details Tab */}
+        {activeTab === 'details' && (
+          <div className="details-tab">
+            <div className="info-grid">
+              {/* Basic Information Card */}
+              <div className="info-card">
+                <h3>Basic Information</h3>
+                <div className="info-row">
+                  <span className="info-label">Customer Name:</span>
+                  <span className="info-value">{customer.customer_name}</span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Industry:</span>
+                  <span className="info-value">{customer.industry || '—'}</span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Status:</span>
+                  <span className="info-value">
+                    <span className={`status-badge ${customer.status === 'ACTIVE' ? 'status-active' : customer.status === 'INACTIVE' ? 'status-inactive' : 'status-blocked'}`}>
+                      {customer.status || 'ACTIVE'}
+                    </span>
+                  </span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Customer Since:</span>
+                  <span className="info-value">{formatDate(customer.created_at)}</span>
+                </div>
+              </div>
+
+              {/* Contact Information Card */}
+              <div className="info-card">
+                <h3>Contact Information</h3>
+                <div className="info-row">
+                  <span className="info-label">Email:</span>
+                  <span className="info-value">
+                    {customer.email ? (
+                      <a href={`mailto:${customer.email}`}>{customer.email}</a>
+                    ) : '—'}
+                  </span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Phone:</span>
+                  <span className="info-value">
+                    {customer.phone ? (
+                      <a href={`tel:${customer.phone}`}>{customer.phone}</a>
+                    ) : '—'}
+                  </span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Location:</span>
+                  <span className="info-value">{customer.location || '—'}</span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Website:</span>
+                  <span className="info-value">
+                    {customer.website ? (
+                      <a href={customer.website} target="_blank" rel="noopener noreferrer">
+                        {customer.website}
+                      </a>
+                    ) : '—'}
+                  </span>
+                </div>
+                {customer.linkedin_url && (
+                  <div className="info-row">
+                    <span className="info-label">LinkedIn:</span>
+                    <span className="info-value">
+                      <a href={customer.linkedin_url} target="_blank" rel="noopener noreferrer">
+                        View Profile
+                      </a>
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Business Information Card */}
+              <div className="info-card">
+                <h3>Business Information</h3>
+                <div className="info-row">
+                  <span className="info-label">Number of Employees:</span>
+                  <span className="info-value">
+                    {customer.no_of_employees ? customer.no_of_employees.toLocaleString() : '—'}
+                  </span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Established Year:</span>
+                  <span className="info-value">{customer.established_year || '—'}</span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Last Updated:</span>
+                  <span className="info-value">{formatDate(customer.updated_at)}</span>
+                </div>
+                <div className="info-row">
+                  <span className="info-label">Created By:</span>
+                  <span className="info-value">{customer.created_by || 'SYSTEM'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Contacts Tab */}
+        {activeTab === 'contacts' && (
+          <div className="contacts-tab">
+            <ContactManager customerId={id} customerName={customer.customer_name} />
+          </div>
+        )}
+
+        {/* Affiliations Tab */}
+        {activeTab === 'affiliations' && (
+          <div className="affiliations-tab">
+            <div className="affiliations-section">
+              <h3>Customer Affiliations</h3>
+              {affiliations.length === 0 ? (
+                <div className="empty-state">
+                  <p>No affiliations found for this customer.</p>
+                  <button 
+                    className="btn-primary"
+                    onClick={() => navigate('/affiliations')}
+                  >
+                    Manage Affiliations
+                  </button>
+                </div>
+              ) : (
+                <div className="affiliations-list">
+                  {affiliations.map(aff => (
+                    <div key={aff.affiliation_id} className="affiliation-card">
+                      <div className="affiliation-relationship">
+                        {aff.relationship_type || 'Affiliation'}
+                      </div>
+                      <div className="affiliation-customer">
+                        {aff.parent_customer_id === id 
+                          ? aff.affiliate_customer_name 
+                          : aff.parent_customer_name}
+                      </div>
+                      <div className="affiliation-type">
+                        <span className="relationship-badge">
+                          {aff.parent_customer_id === id ? 'Affiliate' : 'Parent'}
+                        </span>
+                      </div>
+                      {aff.notes && <div className="affiliation-notes">📝 {aff.notes}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Notes Tab */}
+        {activeTab === 'notes' && (
+          <div className="notes-tab">
+            <div className="notes-section">
+              <div className="notes-header">
+                <h3>Customer Notes History</h3>
+              </div>
+              {notes.length === 0 ? (
+                <div className="empty-state">
+                  <p>No notes found for this customer.</p>
+                </div>
+              ) : (
+                <div className="notes-timeline">
+                  {notes.map((note, index) => (
+                    <div key={note.note_id || note.id} className="note-item">
+                      <div className="note-timeline-marker">
+                        <div className="timeline-dot"></div>
+                        {index < notes.length - 1 && <div className="timeline-line"></div>}
+                      </div>
+                      <div className="note-content">
+                        <div className="note-header">
+                          <span className={`note-type-badge note-type-${(note.note_type || note.type || 'GENERAL').toLowerCase()}`}>
+                            {note.note_type || note.type || 'GENERAL'}
+                          </span>
+                          <span className="note-date">
+                            {new Date(note.created_at || note.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="note-text">
+                          {note.note_text || note.content}
+                        </div>
+                        <div className="note-footer">
+                          <span className="note-author">Created by: {note.created_by || note.author || 'User'}</span>
+                          {note.is_edited && (
+                            <span className="note-edited">(Edited)</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default CustomerDetail;
+
+
+

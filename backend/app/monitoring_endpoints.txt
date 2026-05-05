@@ -1,0 +1,54 @@
+# Add these imports at the top of main.py if not already there
+from datetime import datetime
+from app.database import db_manager
+
+# Add these endpoints before the "if __name__ == '__main__'" section
+
+@app.get("/api/v1/db/pool-status")
+async def get_db_pool_status():
+    """Monitor database connection pool status"""
+    try:
+        status = db_manager.get_pool_status()
+        return status
+    except Exception as e:
+        return {"status": "error", "error": str(e)}
+
+@app.get("/api/v1/db/health")
+async def db_health():
+    """Detailed database health check with pool status"""
+    try:
+        # Test connection
+        from sqlalchemy import text
+        with db_manager.get_session() as session:
+            result = session.execute(text("SELECT 1")).scalar()
+        
+        pool_status = db_manager.get_pool_status()
+        
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "pool_status": pool_status,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        return {
+            "status": "unhealthy",
+            "error": str(e),
+            "timestamp": datetime.utcnow().isoformat()
+        }
+
+@app.post("/api/v1/db/pool-dispose")
+async def dispose_db_pool():
+    """Manually dispose connection pool (for maintenance)"""
+    try:
+        db_manager.dispose_pool()
+        # Reinitialize after disposal
+        from app.config import settings
+        db_manager.initialize(
+            database_url=settings.DATABASE_URL,
+            pool_size=settings.DATABASE_POOL_SIZE,
+            max_overflow=settings.DATABASE_MAX_OVERFLOW
+        )
+        return {"message": "Connection pool recycled successfully"}
+    except Exception as e:
+        return {"error": str(e)}
